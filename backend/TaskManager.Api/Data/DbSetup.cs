@@ -9,7 +9,8 @@ public static class DbSetup
     public static async Task MigrateAndSeedAsync(this WebApplication app)
     {
         await using var scope = app.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
 
         var email = app.Configuration["Admin:Email"];
         var password = app.Configuration["Admin:Password"];
@@ -22,9 +23,12 @@ public static class DbSetup
         var admin = await users.FindByEmailAsync(email);
         if (admin is null)
         {
+            // One transaction, so a failure never leaves an admin account without its role.
+            await using var transaction = await db.Database.BeginTransactionAsync();
             admin = new AppUser { UserName = email, Email = email, FullName = "Administrator" };
             ThrowIfFailed(await users.CreateAsync(admin, password));
             ThrowIfFailed(await users.AddToRoleAsync(admin, AppRoles.Admin));
+            await transaction.CommitAsync();
         }
         else if (!await users.IsInRoleAsync(admin, AppRoles.Admin))
         {

@@ -11,12 +11,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@example.com";
 
+    private readonly string _database = $"TaskManagerTests_{Guid.NewGuid():N}";
+
     public string Password { get; } = $"Aa1!{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default",
-            $@"Server=(localdb)\MSSQLLocalDB;Database=TaskManagerTests_{Guid.NewGuid():N};Trusted_Connection=True");
+            $@"Server=(localdb)\MSSQLLocalDB;Database={_database};Trusted_Connection=True");
         builder.UseSetting("Admin:Email", AdminEmail);
         builder.UseSetting("Admin:Password", Password);
     }

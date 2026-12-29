@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Api.Data;
+using TaskManager.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +21,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     // Strict stops other sites from sending the cookie, which blocks CSRF.
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
+
+builder.Services.AddScoped<TaskService>();
 
 var app = builder.Build();
 

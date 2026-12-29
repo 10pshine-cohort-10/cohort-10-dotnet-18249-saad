@@ -55,6 +55,22 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.DoesNotContain("DuplicateUserName", body);
     }
 
+    [Fact]
+    public async Task Register_SameEmailAtTheSameTime_CreatesOneAccountAndNoServerErrors()
+    {
+        using var client = factory.CreateHttpsClient();
+        var email = NewEmail();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => RegisterAsync(client, email)));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        foreach (var rejected in responses.Where(r => r.StatusCode != HttpStatusCode.OK))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.Contains("DuplicateEmail", await rejected.Content.ReadAsStringAsync());
+        }
+    }
+
     [Theory]
     [InlineData("not-an-email", null)]
     [InlineData("weak@example.com", "abc")]
