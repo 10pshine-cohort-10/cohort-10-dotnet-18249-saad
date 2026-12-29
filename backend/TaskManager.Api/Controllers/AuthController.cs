@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using TaskManager.Api.Data;
 using TaskManager.Api.Models;
 
@@ -20,7 +22,17 @@ public class AuthController(
 
         // One transaction, so a failure never leaves an account without a role.
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var result = await users.CreateAsync(user, request.Password);
+        IdentityResult result;
+        try
+        {
+            result = await users.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            // Unique index violation: someone registered this email after Identity checked it.
+            result = IdentityResult.Failed(users.ErrorDescriber.DuplicateEmail(request.Email));
+        }
+
         if (result.Succeeded)
         {
             result = await users.AddToRoleAsync(user, AppRoles.User);
