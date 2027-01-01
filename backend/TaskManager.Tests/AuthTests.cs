@@ -100,21 +100,23 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("Invalid email or password.", await unknownEmail.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task Login_LocksAccountAfterFiveWrongPasswords()
+    [Theory]
+    [InlineData(4, HttpStatusCode.OK)]
+    [InlineData(5, HttpStatusCode.Unauthorized)]
+    public async Task Login_LocksAccountAfterFiveWrongPasswords(int wrongAttempts, HttpStatusCode expected)
     {
         using var client = factory.CreateHttpsClient();
         var email = NewEmail();
         using var register = await RegisterAsync(client, email);
         register.EnsureSuccessStatusCode();
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < wrongAttempts; i++)
         {
             using var _ = await LoginAsync(client, email, "wrong");
         }
 
         using var response = await LoginAsync(client, email, factory.Password);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Fact]

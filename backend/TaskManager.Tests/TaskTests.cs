@@ -158,6 +158,21 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task EmptyAssignee_MeansYourselfOnCreate_AndNoChangeOnUpdate()
+    {
+        var (user, userId) = await NewUserAsync();
+        using var u = user;
+        using var admin = await AdminAsync();
+
+        var task = await CreateAsync(user, NewTask(assignedTo: ""));
+        Assert.Equal(userId, task.AssignedToId);
+
+        using var update = await admin.PutAsJsonAsync($"/api/tasks/{task.Id}", NewTask(assignedTo: ""));
+        update.EnsureSuccessStatusCode();
+        Assert.Equal(userId, (await update.Content.ReadFromJsonAsync<TaskResponse>())!.AssignedToId);
+    }
+
+    [Fact]
     public async Task Assigning_IsAdminOnly_AndAssigneeCanEditButNotDelete()
     {
         var (user, userId) = await NewUserAsync();
@@ -176,7 +191,9 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         using var edit = await user.PutAsJsonAsync(url, NewTask(status: TaskItemStatus.Completed));
         edit.EnsureSuccessStatusCode();
-        Assert.Equal(userId, (await edit.Content.ReadFromJsonAsync<TaskResponse>())!.AssignedToId);
+        var edited = await user.GetFromJsonAsync<TaskResponse>(url);
+        Assert.Equal(userId, edited!.AssignedToId);
+        Assert.Equal(TaskItemStatus.Completed, edited.Status);
         Assert.Equal(HttpStatusCode.BadRequest,
             await StatusAsync(user.PutAsJsonAsync(url, NewTask(assignedTo: otherId))));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(user.DeleteAsync(url)));
