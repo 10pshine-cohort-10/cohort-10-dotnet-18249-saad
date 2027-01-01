@@ -40,7 +40,8 @@ public class TaskService(AppDbContext db, ILogger<TaskService> logger)
     {
         var counts = await VisibleTo(caller)
             .GroupBy(t => t.Status)
-            .ToDictionaryAsync(g => g.Key, g => g.Count());
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Status, g => g.Count);
         return new TaskCounts(
             counts.GetValueOrDefault(TaskItemStatus.Pending),
             counts.GetValueOrDefault(TaskItemStatus.InProgress),
@@ -52,7 +53,7 @@ public class TaskService(AppDbContext db, ILogger<TaskService> logger)
 
     public async Task<SaveResult> CreateAsync(Caller caller, TaskRequest request)
     {
-        var assignee = request.AssignedToId ?? caller.Id;
+        var assignee = string.IsNullOrEmpty(request.AssignedToId) ? caller.Id : request.AssignedToId;
         if (await CheckAssigneeAsync(caller, caller.Id, assignee) is { } error)
         {
             return new SaveResult(null, error);
@@ -80,7 +81,7 @@ public class TaskService(AppDbContext db, ILogger<TaskService> logger)
             return new SaveResult(null);
         }
 
-        var assignee = request.AssignedToId ?? task.AssignedToId;
+        var assignee = string.IsNullOrEmpty(request.AssignedToId) ? task.AssignedToId : request.AssignedToId;
         if (await CheckAssigneeAsync(caller, task.AssignedToId, assignee) is { } error)
         {
             return new SaveResult(null, error);
