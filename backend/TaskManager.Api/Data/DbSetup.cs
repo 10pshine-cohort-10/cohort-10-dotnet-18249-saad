@@ -29,6 +29,7 @@ public static class DbSetup
             ThrowIfFailed(await users.CreateAsync(admin, password));
             ThrowIfFailed(await users.AddToRoleAsync(admin, AppRoles.Admin));
             await transaction.CommitAsync();
+            app.Logger.LogInformation("Created admin account {UserId}", admin.Id);
         }
         else if (!await users.IsInRoleAsync(admin, AppRoles.Admin))
         {

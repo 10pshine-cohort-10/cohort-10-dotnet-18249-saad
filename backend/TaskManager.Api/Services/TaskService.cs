@@ -16,7 +16,7 @@ public enum DeleteResult
     Forbidden,
 }
 
-public class TaskService(AppDbContext db)
+public class TaskService(AppDbContext db, ILogger<TaskService> logger)
 {
     // shortcut: returns every match, add paging when lists grow past a few hundred tasks.
     public Task<List<TaskResponse>> ListAsync(Caller caller, TaskFilter filter)
@@ -68,6 +68,7 @@ public class TaskService(AppDbContext db)
         Apply(request, task);
         db.Tasks.Add(task);
         await db.SaveChangesAsync();
+        logger.LogInformation("User {UserId} created task {TaskId}", caller.Id, task.Id);
         return new SaveResult(await GetAsync(caller, task.Id));
     }
 
@@ -88,6 +89,7 @@ public class TaskService(AppDbContext db)
         task.AssignedToId = assignee;
         Apply(request, task);
         await db.SaveChangesAsync();
+        logger.LogInformation("User {UserId} updated task {TaskId}", caller.Id, id);
         return new SaveResult(await GetAsync(caller, id));
     }
 
@@ -106,6 +108,7 @@ public class TaskService(AppDbContext db)
 
         db.Tasks.Remove(task);
         await db.SaveChangesAsync();
+        logger.LogInformation("User {UserId} deleted task {TaskId}", caller.Id, id);
         return DeleteResult.Deleted;
     }
 
