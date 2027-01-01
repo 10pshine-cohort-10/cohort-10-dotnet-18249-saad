@@ -13,7 +13,8 @@ namespace TaskManager.Api.Controllers;
 public class AuthController(
     UserManager<AppUser> users,
     SignInManager<AppUser> signIn,
-    AppDbContext db) : ControllerBase
+    AppDbContext db,
+    ILogger<AuthController> logger) : ControllerBase
 {
     [HttpPost("register")]
     public async Task<ActionResult<UserResponse>> Register(RegisterRequest request)
@@ -51,6 +52,7 @@ public class AuthController(
 
         await transaction.CommitAsync();
         await signIn.SignInAsync(user, isPersistent: false);
+        logger.LogInformation("User {UserId} registered", user.Id);
         return await ToResponseAsync(user);
     }
 
@@ -61,10 +63,13 @@ public class AuthController(
         if (user is null ||
             !(await signIn.PasswordSignInAsync(user, request.Password, isPersistent: false, lockoutOnFailure: true)).Succeeded)
         {
+            // Never log the typed email: people sometimes type their password there.
+            logger.LogWarning("Failed login for user {UserId}", user?.Id ?? "unknown");
             // Same answer for unknown, wrong and locked, so it does not reveal which emails exist.
             return Problem("Invalid email or password.", statusCode: StatusCodes.Status401Unauthorized);
         }
 
+        logger.LogInformation("User {UserId} logged in", user.Id);
         return await ToResponseAsync(user);
     }
 
@@ -73,6 +78,7 @@ public class AuthController(
     public async Task<IActionResult> Logout()
     {
         await signIn.SignOutAsync();
+        logger.LogInformation("User {UserId} logged out", users.GetUserId(User));
         return NoContent();
     }
 

@@ -35,6 +35,11 @@ Frontend (http://localhost:5173), in a second terminal:
 
     dotnet test backend/TaskManager.slnx
 
+## Logs
+
+Serilog writes to the console and to a daily file,
+`backend/TaskManager.Api/logs/taskmanager-<date>.log`. Error responses contain a `traceId`; search the log for its second part to find the cause.
+
 ## Change the database
 
 After editing the models, create a migration; it is applied on the next start:

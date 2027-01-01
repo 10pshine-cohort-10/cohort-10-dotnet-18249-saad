@@ -13,12 +13,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private readonly string _database = $"TaskManagerTests_{Guid.NewGuid():N}";
 
+    private readonly string _logs = Directory.CreateTempSubdirectory("TaskManagerTests").FullName;
+
     public string Password { get; } = $"Aa1!{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default",
             $@"Server=(localdb)\MSSQLLocalDB;Database={_database};Trusted_Connection=True");
+        builder.UseSetting("LogFile", Path.Combine(_logs, ".log"));
         builder.UseSetting("Admin:Email", AdminEmail);
         builder.UseSetting("Admin:Password", Password);
     }
@@ -30,6 +33,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false,
         });
+
+    public async Task<string> ReadLogAsync()
+    {
+        // The API still has the file open, so it must be opened for shared reading.
+        await using var file = new FileStream(
+            Assert.Single(Directory.GetFiles(_logs)), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(file);
+        return await reader.ReadToEndAsync();
+    }
 
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
 
